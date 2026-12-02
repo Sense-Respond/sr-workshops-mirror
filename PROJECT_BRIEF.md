@@ -1,8 +1,23 @@
 # Public Workshops Mirror — Project Brief
 
-**Last updated:** 2026-10-07
+**Last updated:** 2026-12-02
 
 ## Current State
+
+**2026-12-02. Partner classes, Phase 1, live.** The page now also lists S&R classes that
+Certified Training Partners sell through their own Ti.to accounts, mixed in with ours by
+date. Runroom Academy is the first partner: two classes in Spanish (Lean Product Strategy,
+May 11th–13th, 2027, from €325; Lean Product Discovery, May 18th–27th, 2027, from €750). Plan:
+`partner-workshops-plan-v5.md` in "Web Site/Workshop ticketing mirror page", with the
+changes listed under Decisions below. Phase 2 (alert emails) waits on the sender account.
+
+Live checks, 2026-12-02, after `5ce2b20` (manual Action run 46979339014, build commit
+`54bf2dc`, 21:54 UTC, template version 8): `verify.py` OK against the live URL, 9 titles,
+9 JSON-LD Events, 20 `<time>` elements; fetched with the GPTBot user agent, all 9 titles in
+the raw HTML; both Runroom cards carry the partner line; both Runroom banners 200; exactly
+three scripts; `llms.txt` lists both Runroom classes; `workshops.json` records Runroom as
+`live` with 2 classes. Previewed locally at 1440 and 390px wide and approved by Josh before
+push.
 
 **2026-10-06. Live at https://workshops.senseandrespond.co with the design from the
 2026-10-01 review, GA4 behind a consent banner, and click tracking to Ti.to. Jeff worked
@@ -48,7 +63,7 @@ Live checks, 2026-10-01 18:05 UTC, after the design pass:
 
 Done:
 - `build.py` writes `index.html`, `workshops.json`, `robots.txt`, `sitemap.xml` and
-  `llms.txt`. Every workshop is in the raw HTML with an `<h2>`, an anchor id from its slug,
+  `llms.txt`, plus `alerts.json` outside `public/` (partner problems; not published). Every workshop is in the raw HTML with an `<h2>`, an anchor id from its slug,
   `<time datetime>` on every date, and one full JSON-LD `Event`. The only scripts are the
   JSON-LD, GA4's gtag.js and one small inline consent script (since 2026-10-01). None of
   them renders workshop data
@@ -62,7 +77,11 @@ Done:
   Deep Teal pill buttons, one workshop per row. Assets committed in `public/assets/`
 - `main()` guards per the decisions below. `--from-json` and `--force`
 - `verify.py` checks what a non-JS crawler sees. Takes a directory or the live URL
-- `tests/`: 68 stdlib `unittest` tests. Run with `python3 -m unittest discover tests`
+- Partner classes (2026-12-02): `partners.json` lists each partner; `build.py` reads its
+  public Ti.to widget feeds (no token). Partner cards carry "In Spanish · Offered by Runroom
+  Academy, an S&R Certified Training Partner". Failure rules under Decisions
+- `tests/`: 111 stdlib `unittest` tests (43 for partners, with Runroom's feeds as saved on
+  2026-12-02 in `tests/fixtures/partner-runroom/`). Run with `python3 -m unittest discover tests`
 - `.github/workflows/build.yml`: daily at 11:00 UTC, plus a manual run with an optional
   "force" box. Tests, token check, build, verify, commit `public/` only if it changed
 - `netlify.toml`: publishes `public/`, no build command, skips deploys that don't touch
@@ -127,6 +146,19 @@ Open, in order:
    source "test" appeared in Realtime
 
 Also open:
+- **Partner classes, Phase 2: alert emails.** A workflow step that emails Josh and Natalia
+  when the set of partner alerts changes (plan section 5a), with `alerts-state.json`.
+  Waits on the sender account (proposed: a company Google account with a Gmail app
+  password as a repo secret). Until then, partner problems show only as `::warning::` lines
+  in the Actions log, and the 7-day failure as a red run. The Action doesn't keep
+  `alerts.json` between runs yet
+- **Questions for Runroom (Josh; nothing sent yet).** Keep their S&R Ti.to page and its
+  address as they are, with only S&R classes on it. Are both classes online or in Barcelona?
+  The feed says "Barcelona, España", the Lean Product Strategy description says online, and
+  our page shows the feed. Optional: session time zones
+- **The partner feeds are undocumented.** They exist for Ti.to's widget and can change
+  without notice. The fallback is Ti.to's Admin API with a read-only token from the partner
+  (plan, "Fallback if the feeds change"); only `fetch_partner()` would change
 - **Analytics, Josh's items (from Jeff, 2026-10-06).**
   - Add Jeff as an Owner of the senseandrespond.co Search Console property (Settings → Users
     and permissions), so he can link it in GA. Or link it yourself
@@ -211,6 +243,52 @@ scrapped. See `docs/FINDINGS.md`.
   inline consent script, and no others. See Decisions
 
 ## Decisions Made
+
+Partner classes, 2026-12-02 (Josh; plan v5 plus the changes below, approved before the build):
+
+- **2026-12-02. Partner classes on the page, mixed in by date.** Config in `partners.json`
+  (id, name, S&R Ti.to page, Ti.to account handle, language). Adding a partner is one entry.
+  The build checks each handle is letters, digits and hyphens only, ids are unique, and urls
+  are https; a bad config fails the build. No separate section; heading and lede unchanged.
+  Card line: "In Spanish · Offered by Runroom Academy, an S&R Certified Training Partner",
+  in Slate, "Runroom Academy" linked to their S&R Ti.to page with `?source=workshops-page`.
+  No time line (the feeds have no times). Partner titles carry `lang`. Anchors are prefixed
+  with the partner id (`#runroom-...`) so they can't collide with ours.
+- **2026-12-02. Source: Ti.to's public widget feeds.** `checkout.tito.io/{account}.json`
+  (`events.upcoming` only) and `checkout.tito.io/{account}/{slug}.json` (currency,
+  releases). Dates exist only as display text, so `parse_tito_date_label()` reads Ti.to's
+  four formats (the inverse of `format_range()`, round-trip tested) and returns nothing for
+  anything else: that event is skipped with an alert, never guessed. Same start-after-today
+  rule as ours.
+- **2026-12-02. Partner price uses `display_state`, not `state` (changed from the plan).**
+  Ti.to's `state` says `on_sale` even for a release whose sale hasn't opened; `display_state`
+  says `available` or `upcoming`. The price is the cheapest public release that is
+  `available`. Sold out only when every public release says sold out, so tickets not yet on
+  sale never show "Sold out" (the plan's "nothing on sale means sold out" would have).
+- **2026-12-02. Failure rules.** A partner never breaks our listings. List feed fails: keep
+  that partner's classes from the last `workshops.json`, re-checked against today. One
+  event's feed fails: show it without a price. Zero upcoming when some were still upcoming:
+  accept, with an alert. Each problem goes to `alerts.json` and a `::warning::` line.
+- **2026-12-02. The 7-day limit counts from the first failure (changed from the plan).**
+  `workshops.json` has a `partners` block per partner: `source` (live or previous),
+  `failing_since` and `count`. The plan's "date fetched" would have been as old as the last
+  data change, so a steady feed with one bad day would fail at once. The no-change guard
+  compares this block, so the build writes on the first day of a failure and on recovery
+  (which also moves "List updated"), and stays quiet between. More than 7 days: the build
+  fails and the last page stays up.
+- **2026-12-02. Empty-page guard on our own events alone (changed from the plan).** Checked
+  on the whole list, partner classes would have let an API glitch that returns zero of ours
+  publish a page with only theirs.
+- **2026-12-02. JSON-LD for partner classes: no `sponsor`.** `organizer` is the partner
+  (Organization, name, url), `inLanguage` from the config, and the description "Taught in
+  Spanish by Runroom Academy, a Sense & Respond Learning Certified Training Partner.
+  Curriculum by Sense & Respond Learning." Google ignores `sponsor`, and S&R doesn't sponsor
+  these classes. Not run through Google's Rich Results Test (no API; paste the page source
+  in its Code tab to check). Dates only, no times.
+- **2026-12-02. Previews build into a scratch folder, never `public/`.** No token on the
+  laptop: `--from-json public/workshops.json` with `OUT_DIR` and `ALERTS_PATH` outside the
+  repo; `--from-json` drops partner events from the file and fetches partners live. The
+  Action stays the only thing that writes `public/`. Template version 8.
 
 Analytics, 2026-10-06:
 
