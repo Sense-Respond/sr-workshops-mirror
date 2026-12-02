@@ -17,9 +17,15 @@ Data sources:
     2. Public timeline   (no token)           - scraped from ti.to/<account>. For local
                          runs only. Since late September 2026 the timeline renders its
                          events client-side, so this returns nothing.
+    3. Partner feeds     (partners.json)      - S&R classes that Certified Training Partners
+                         sell through their own Ti.to accounts, read from the public JSON
+                         feeds behind Ti.to's widget. Always read, with --from-json too. A
+                         failing partner never breaks our own listings: its last good events
+                         are kept, and the build fails only after 7 days of failures.
 
 Options:
-    --from-json PATH  Build from a saved workshops.json, e.g. docs/sample-workshops.json
+    --from-json PATH  Build from a saved workshops.json, e.g. docs/sample-workshops.json.
+                      Partner events in it are dropped and fetched live instead
     --force           Write even when the data and template are unchanged
 
 Environment variables:
@@ -29,9 +35,12 @@ Environment variables:
     DEDUPE           "true" (default) collapses events with an identical
                      title + start + end + location into one card.
     SITE_URL         Canonical URL. Default: https://workshops.senseandrespond.co
+    PARTNERS_FILE    Partner config. Default: partners.json next to this file
+    ALERTS_PATH      Where partner problems are written (not published). Default: ./alerts.json
 """
 
 import argparse
+import calendar
 import datetime as dt
 import html
 import json
@@ -51,11 +60,18 @@ SITE_URL = (os.environ.get("SITE_URL", "").strip()
             or "https://workshops.senseandrespond.co").rstrip("/")
 
 # Bump whenever the rendered output changes, so the no-change guard lets the new design ship.
-TEMPLATE_VERSION = 7
+TEMPLATE_VERSION = 8
 
 TIMELINE_URL = f"https://ti.to/{ACCOUNT}/"
 API_BASE = f"https://api.tito.io/v3/{ACCOUNT}"
 USER_AGENT = "sr-workshops-mirror/1.0 (+https://senseandrespond.co)"
+
+PARTNERS_FILE = (os.environ.get("PARTNERS_FILE", "").strip()
+                 or os.path.join(os.path.dirname(os.path.abspath(__file__)), "partners.json"))
+ALERTS_PATH = os.environ.get("ALERTS_PATH", "").strip() or "alerts.json"
+PARTNER_FEED_BASE = "https://checkout.tito.io"
+# A partner feed failing for more than this many days fails the build, so someone looks.
+PARTNER_STALE_DAYS = 7
 
 # Google Analytics 4: the main site's property, so senseandrespond.co and this subdomain report
 # together. Default cookie settings (cookie_domain auto) share sessions across the two.
@@ -205,6 +221,244 @@ def parse_date(value):
         return dt.date.fromisoformat(str(value)[:10])
     except ValueError:
         return None
+
+
+# --------------------------------------------------------------------------
+# Source 3: partner feeds (Certified Training Partners' own Ti.to accounts)
+#
+# Ti.to's widget reads two public, undocumented JSON feeds, and so do we:
+#   https://checkout.tito.io/{account}.json         - events.upcoming[]: title, url, time
+#                                                      (display text only), location, banner
+#   https://checkout.tito.io/{account}/{slug}.json  - event.currency and event.releases[]
+# No token. Ti.to can change them without notice, hence the failure rules in main().
+# --------------------------------------------------------------------------
+
+HANDLE_RE = re.compile(r"[A-Za-z0-9-]+")
+PARTNER_ID_RE = re.compile(r"[a-z0-9-]+")
+PARTNER_KEYS = ("id", "name", "url", "tito_account", "language", "language_label")
+
+
+def load_partners(path):
+    """Read and check partners.json. No file means no partners. A bad file raises ValueError:
+    it is our own config, so the build should fail."""
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as fh:
+        partners = json.load(fh)
+    if not isinstance(partners, list):
+        raise ValueError(f"{path}: expected a list of partners")
+    seen = set()
+    for p in partners:
+        if not isinstance(p, dict):
+            raise ValueError(f"{path}: every partner must be an object")
+        for k in PARTNER_KEYS:
+            if not isinstance(p.get(k), str) or not p[k].strip():
+                raise ValueError(f"{path}: partner {p.get('id')!r} has no {k!r}")
+        if not HANDLE_RE.fullmatch(p["tito_account"]):
+            raise ValueError(f"{path}: tito_account {p['tito_account']!r} may only contain "
+                             "letters, digits and hyphens")
+        if not PARTNER_ID_RE.fullmatch(p["id"]):
+            raise ValueError(f"{path}: id {p['id']!r} may only contain a-z, 0-9 and hyphens")
+        if not p["url"].startswith("https://"):
+            raise ValueError(f"{path}: url for {p['id']!r} must start with https://")
+        if p["id"] in seen:
+            raise ValueError(f"{path}: duplicate partner id {p['id']!r}")
+        seen.add(p["id"])
+    return partners
+
+
+MONTHS = {name.lower(): i for i, name in enumerate(calendar.month_name) if name}
+_D = r"(\d{1,2})(?:st|nd|rd|th)?"
+_M = r"([a-z]+)"
+_Y = r"(\d{4})"
+DATE_LABEL_FORMS = (
+    (re.compile(rf"{_M} {_D}, {_Y}"), lambda m, d, y: ((m, d, y), (m, d, y))),
+    (re.compile(rf"{_M} {_D}-{_D}, {_Y}"), lambda m, d1, d2, y: ((m, d1, y), (m, d2, y))),
+    (re.compile(rf"{_M} {_D}-{_M} {_D}, {_Y}"),
+     lambda m1, d1, m2, d2, y: ((m1, d1, y), (m2, d2, y))),
+    (re.compile(rf"{_M} {_D}, {_Y}-{_M} {_D}, {_Y}"),
+     lambda m1, d1, y1, m2, d2, y2: ((m1, d1, y1), (m2, d2, y2))),
+)
+
+
+def parse_tito_date_label(text):
+    """Ti.to's display dates back to (start, end) dates, or None. The inverse of format_range():
+    'May 11th, 2027', 'May 11th–13th, 2027', 'May 30th–June 2nd, 2027',
+    'December 30th, 2027–January 2nd, 2028'. Never guesses: anything else is None."""
+    if not isinstance(text, str):
+        return None
+    t = text.strip().lower()
+    t = re.sub(r"\s*[\u2013\u2014-]\s*", "-", t)   # en dash, em dash or hyphen
+    t = re.sub(r"\s*,\s*", ", ", t)
+    t = re.sub(r"\s+", " ", t)
+    for pattern, parts in DATE_LABEL_FORMS:
+        m = pattern.fullmatch(t)
+        if not m:
+            continue
+        try:
+            (m1, d1, y1), (m2, d2, y2) = parts(*m.groups())
+            start = dt.date(int(y1), MONTHS[m1], int(d1))
+            end = dt.date(int(y2), MONTHS[m2], int(d2))
+        except (KeyError, ValueError):
+            return None
+        return (start, end) if start <= end else None
+    return None
+
+
+def partner_release_available(r):
+    """Buyable now. Ti.to's `state` says on_sale even for a release whose sale hasn't opened;
+    `display_state` ("available", "upcoming", ...) says what the widget shows."""
+    if not is_public_release(r):
+        return False
+    if r.get("display_state") is not None:
+        return r["display_state"] == "available"
+    return r.get("state") == "on_sale"
+
+
+def partner_release_sold_out(r):
+    return bool(r.get("sold_out") or "sold_out" in (r.get("display_state"), r.get("state")))
+
+
+def partner_pricing(releases):
+    """(cheapest price on sale now, sold out). Sold out only when every public release says so,
+    so tickets that haven't opened yet never read as sold out. (None, None): no releases."""
+    releases = [r for r in releases if isinstance(r, dict)]
+    prices = []
+    for r in releases:
+        if partner_release_available(r) and not partner_release_sold_out(r):
+            try:
+                prices.append(float(r.get("price")))
+            except (TypeError, ValueError):
+                continue
+    public = [r for r in releases if is_public_release(r)]
+    sold = all(partner_release_sold_out(r) for r in public) if public else None
+    return (min(prices) if prices else None), sold
+
+
+def partner_alert(partner, kind, detail, first_seen):
+    return {"partner": partner["id"], "partner_name": partner["name"], "kind": kind,
+            "detail": detail, "first_seen": first_seen}
+
+
+def fetch_partner(partner, today):
+    """One partner's upcoming classes. Returns (events, alerts). Raises (OSError, ValueError,
+    KeyError, TypeError, AttributeError) when the list feed itself fails; one bad event is skipped instead."""
+    base = f"{PARTNER_FEED_BASE}/{partner['tito_account']}"
+    upcoming = json.loads(get(f"{base}.json"))["events"]["upcoming"]
+    if not isinstance(upcoming, list):
+        raise ValueError("events.upcoming is not a list")
+
+    out, alerts = [], []
+    for item in upcoming:
+        if not isinstance(item, dict):
+            continue
+        title = (item.get("title") or "").strip() if isinstance(item.get("title"), str) else ""
+        url = (item.get("url") or "").strip() if isinstance(item.get("url"), str) else ""
+        if not title or not url.startswith("https://"):
+            print(f"  {partner['id']}: skipped an event with no title or URL")
+            continue
+        en = ((item.get("translations") or {}).get("en") or {}) \
+            if isinstance(item.get("translations"), dict) else {}
+        label = (en.get("time") if isinstance(en, dict) else None) or item.get("time") or ""
+        dates = parse_tito_date_label(label)
+        if not dates:
+            alerts.append(partner_alert(partner, "date_unreadable",
+                                        f"{title}: can't read the date {label!r}; not listed",
+                                        today.isoformat()))
+            continue
+        start, end = dates
+        if start <= today:
+            continue  # started or finished, as for our own events
+
+        slug = url.rstrip("/").rsplit("/", 1)[-1]
+        price, currency, is_sold_out = None, None, None
+        try:
+            event = json.loads(get(f"{base}/{urllib.parse.quote(slug)}.json"))["event"]
+            price, is_sold_out = partner_pricing(event.get("releases") or [])
+            currency = (event.get("currency") or "").upper() or None
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            alerts.append(partner_alert(partner, "event_feed_failed",
+                                        f"{title}: event feed failed ({exc}); listed without a "
+                                        "price", today.isoformat()))
+
+        out.append({
+            "title": title,
+            "slug": slug,
+            "url": url,
+            "start": start.isoformat(),
+            "end": end.isoformat(),
+            "date_label": format_range(start, end),
+            "location": (item.get("location") or "").strip() or None
+                        if isinstance(item.get("location"), str) else None,
+            "banner": banner_url(item.get("banner_url")),
+            "price_from": price,
+            "currency": currency,
+            "start_at": None,
+            "end_at": None,
+            "timezone": None,
+            "sold_out": is_sold_out,
+            "region": None,
+            "partner": partner["id"],
+            "partner_name": partner["name"],
+            "partner_url": partner["url"],
+            "language": partner["language"],
+            "language_label": partner["language_label"],
+        })
+    return out, alerts
+
+
+def gather_partners(partners, prior_events, prior_status, today):
+    """Fetch every partner, applying the failure rules. Returns (events, statuses, alerts,
+    fatal). `fatal` is True when a feed has failed for more than PARTNER_STALE_DAYS."""
+    events, statuses, alerts, fatal = [], [], [], False
+    for p in partners:
+        previous = [e for e in prior_events or [] if e.get("partner") == p["id"]
+                    and parse_date(e.get("start")) and parse_date(e["start"]) > today]
+        before = prior_status.get(p["id"]) or {}
+        try:
+            got, problems = fetch_partner(p, today)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            since = parse_date(before.get("failing_since")) or today
+            days = (today - since).days
+            if days > PARTNER_STALE_DAYS:
+                fatal = True
+                alerts.append(partner_alert(
+                    p, "stale", f"feed has failed for {days} days ({exc}). Build failed; the "
+                    "last good page stays up", since.isoformat()))
+            else:
+                alerts.append(partner_alert(
+                    p, "feed_failed", f"feed failed ({exc}). Showing its {len(previous)} "
+                    "class(es) from the last good build", since.isoformat()))
+            events += previous
+            statuses.append({"id": p["id"], "name": p["name"], "source": "previous",
+                             "failing_since": since.isoformat(), "count": len(previous)})
+            continue
+        alerts += problems
+        if not got and previous:
+            alerts.append(partner_alert(
+                p, "zero_events", f"feed lists no upcoming classes; the last build had "
+                f"{len(previous)}. Accepted", today.isoformat()))
+        events += got
+        statuses.append({"id": p["id"], "name": p["name"], "source": "live",
+                         "failing_since": None, "count": len(got)})
+    return events, statuses, alerts, fatal
+
+
+def write_alerts(alerts, now_iso):
+    """alerts.json for the alert-email step (Phase 2), plus annotations in the Actions log."""
+    for a in alerts:
+        level = "error" if a["kind"] == "stale" else "warning"
+        print(f"::{level}::{a['partner_name']} feed: {a['kind']}: {a['detail']}")
+    folder = os.path.dirname(ALERTS_PATH)
+    if folder:
+        os.makedirs(folder, exist_ok=True)
+    with open(ALERTS_PATH, "w", encoding="utf-8") as fh:
+        json.dump({"generated": now_iso, "alerts": alerts}, fh, ensure_ascii=False, indent=2)
+        fh.write("\n")
+
+
+def today():
+    return dt.date.today()
 
 
 # --------------------------------------------------------------------------
@@ -475,10 +729,25 @@ def place_label(e):
     return "Live online" if is_online(e.get("location")) else e["location"]
 
 
+def partner_line_html(e):
+    """'In Spanish · Offered by <a>Runroom Academy</a>, an S&R Certified Training Partner'."""
+    esc = html.escape
+    lead = f'{esc(e["language_label"])} · ' if e.get("language_label") else ""
+    return (f'{lead}Offered by <a href="{esc(tracked_url(e["partner_url"]))}">'
+            f'{esc(e["partner_name"])}</a>, an S&amp;R Certified Training Partner')
+
+
+def partner_facts(e):
+    """The same fact in plain text, for llms.txt."""
+    lead = f'{e["language_label"]}, offered' if e.get("language_label") else "Offered"
+    return f'{lead} by {e["partner_name"]} (S&R Certified Training Partner)'
+
+
 def card_html(e, anchor):
     esc = html.escape
     url = esc(tracked_url(e["url"]))
     price = format_price(e.get("price_from"), e.get("currency"))
+    lang = f' lang="{esc(e["language"])}"' if e.get("partner") and e.get("language") else ""
 
     bits = [f'<article class="ws" id="{esc(anchor)}">']
     if e.get("banner"):
@@ -486,10 +755,12 @@ def card_html(e, anchor):
                     f'<img src="{esc(e["banner"])}" alt="" loading="lazy" decoding="async"></a>')
     bits += [
         '  <div class="ws-body">',
-        f'    <h2 class="ws-title"><a href="{url}">{esc(e["title"])}</a></h2>',
+        f'    <h2 class="ws-title"{lang}><a href="{url}">{esc(e["title"])}</a></h2>',
         '    <div class="ws-facts">',
-        f'      <p class="ws-when">{date_range_html(e)}</p>',
     ]
+    if e.get("partner"):
+        bits.append(f'      <p class="ws-partner">{partner_line_html(e)}</p>')
+    bits.append(f'      <p class="ws-when">{date_range_html(e)}</p>')
     times = time_range_html(e) or html.escape(format_zone(e))
     if times:
         bits.append(f'      <p class="ws-time">{times}</p>')
@@ -581,6 +852,7 @@ mark{background:var(--lime);color:inherit;padding:0 .1em;
 .ws-facts{color:var(--slate);margin:0 0 24px;}
 .ws-facts p{margin:0;}
 .ws-when{font-weight:700;}
+.ws-facts .ws-partner{margin:0 0 8px;}
 .ws-action{display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px;}
 .ws-price{margin:0;font-weight:700;}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);
@@ -744,6 +1016,17 @@ def event_schema(e, anchor):
         **({"image": [e["banner"]]} if e.get("banner") else {}),
         **({"description": f'{e["region"]} cohort.'} if e.get("region") else {}),
     }
+    if e.get("partner"):
+        # A partner's class: the partner organizes it; S&R is credited in the description.
+        # No "sponsor" (Google ignores it, and S&R doesn't sponsor these classes).
+        label = e.get("language_label") or ""
+        taught = f"Taught {label[:1].lower() + label[1:]} by" if label else "Taught by"
+        ev["organizer"] = {"@type": "Organization", "name": e["partner_name"],
+                           "url": e["partner_url"]}
+        if e.get("language"):
+            ev["inLanguage"] = e["language"]
+        ev["description"] = (f'{taught} {e["partner_name"]}, a Sense & Respond Learning '
+                             "Certified Training Partner. Curriculum by Sense & Respond Learning.")
     offer = {"@type": "Offer", "url": e["url"]}
     if e.get("price_from") is not None:
         offer["price"] = f'{e["price_from"]:.2f}'
@@ -762,10 +1045,12 @@ def json_for_script(obj):
 
 
 def assign_anchors(events):
-    """One unique anchor id per event, from its slug."""
+    """One unique anchor id per event, from its slug. Partner classes get the partner's id in
+    front, so they can't collide with ours."""
     seen, out = set(), []
     for e in events:
-        base = anchor_id(e.get("slug"))
+        slug = e.get("slug")
+        base = anchor_id(f'{e["partner"]}-{slug}' if e.get("partner") else slug)
         a, n = base, 2
         while a in seen:
             a, n = f"{base}-{n}", n + 1
@@ -843,6 +1128,8 @@ def render_llms(events, updated):
             facts.append(times)
         if e.get("region"):
             facts.append(e["region"])
+        if e.get("partner"):
+            facts.append(partner_facts(e))
         facts.append(place_label(e))
         price = format_price(e.get("price_from"), e.get("currency"))
         if e.get("sold_out"):
@@ -870,12 +1157,36 @@ def parse_args(argv):
     return p.parse_args(argv)
 
 
+def read_previous():
+    """(events, updated, template_version, partner statuses by id) from the last good build."""
+    path = os.path.join(OUT_DIR, "workshops.json")
+    if os.path.exists(path):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                prior = json.load(fh)
+            statuses = {p.get("id"): p for p in prior.get("partners") or []
+                        if isinstance(p, dict)}
+            return (prior.get("events"), prior.get("updated"), prior.get("template_version"),
+                    statuses)
+        except (ValueError, OSError, AttributeError):
+            pass
+    return None, None, None, {}
+
+
 def main(argv=None):
     args = parse_args(argv)
+
+    try:
+        partners = load_partners(PARTNERS_FILE)
+    except (OSError, ValueError) as exc:
+        print(f"ERROR: bad partner config ({exc}). Keeping the existing files.")
+        return 1
 
     if args.from_json:
         with open(args.from_json, encoding="utf-8") as fh:
             events = json.load(fh)["events"]
+        # Partner classes are fetched live below, so never doubled.
+        events = [e for e in events if not e.get("partner")]
         source = f"file:{os.path.basename(args.from_json)}"
         print(f"Read {len(events)} event(s) from {args.from_json}.")
     elif TOKEN:
@@ -894,6 +1205,32 @@ def main(argv=None):
         print("No TITO_API_TOKEN set; reading the public timeline.")
         events, source = fetch_from_timeline(), "timeline"
 
+    prior_events, prior_updated, prior_template, prior_status = read_previous()
+    now = dt.datetime.now(dt.timezone.utc)
+    updated_iso = now.isoformat(timespec="seconds")
+
+    # Partners. A partner's problems never stop our own listings, except a feed that has
+    # failed for more than PARTNER_STALE_DAYS, which fails the build so someone looks.
+    partner_events, partner_status, alerts, stale = gather_partners(
+        partners, prior_events, prior_status, today())
+    for st in partner_status:
+        print(f"Partner {st['id']}: {st['count']} upcoming event(s) ({st['source']}).")
+    write_alerts(alerts, updated_iso)
+    if stale:
+        print("ERROR: a partner feed has failed for more than "
+              f"{PARTNER_STALE_DAYS} days. Keeping the existing files.")
+        return 1
+
+    # A total wipeout of our own classes is almost always a transient upstream problem, not
+    # an empty calendar. Checked on our own events alone, so partner classes can't mask it.
+    prior_own = [e for e in prior_events or [] if not e.get("partner")]
+    if not events and prior_own:
+        print("ERROR: fetched 0 event(s) but the last good build had "
+              f"{len(prior_own)}. Keeping the existing files.")
+        return 1
+
+    events = events + partner_events
+
     # Slug breaks ties, so the same duplicate survives dedupe on every run.
     events.sort(key=lambda e: (e.get("start") or "9999", e["title"].lower(), e.get("slug") or ""))
 
@@ -906,36 +1243,19 @@ def main(argv=None):
     for e in events:
         e["price_label"] = format_price(e.get("price_from"), e.get("currency"))
 
-    previous = os.path.join(OUT_DIR, "workshops.json")
-    prior_events, prior_updated, prior_template = None, None, None
-    if os.path.exists(previous):
-        try:
-            with open(previous, encoding="utf-8") as fh:
-                prior = json.load(fh)
-            prior_events, prior_updated = prior.get("events"), prior.get("updated")
-            prior_template = prior.get("template_version")
-        except (ValueError, OSError):
-            pass
-
-    # A total wipeout is almost always a transient upstream problem, not an
-    # empty calendar. Refuse to publish an empty page over a good one.
-    if not events and prior_events:
-        print("ERROR: fetched 0 event(s) but the last good build had "
-              f"{len(prior_events)}. Keeping the existing files.")
-        return 1
-
     # Nothing changed upstream, so don't touch the files. This keeps the
     # timestamp on the page honest (it means "the list changed then", not
     # "a job ran then") and keeps the repo free of no-op commits. A new
-    # TEMPLATE_VERSION counts as a change, so design changes still ship.
-    if not args.force and events == prior_events and prior_template == TEMPLATE_VERSION:
+    # TEMPLATE_VERSION counts as a change, so design changes still ship. So does a change in
+    # a partner's status, so the first day of a feed failure is recorded (failing_since).
+    prior_partner_list = [prior_status[k] for k in prior_status]
+    if (not args.force and events == prior_events and prior_template == TEMPLATE_VERSION
+            and partner_status == prior_partner_list):
         print(f"No change: {len(events)} event(s), same as the last build "
               f"({prior_updated}). Nothing written.")
         return 0
 
-    now = dt.datetime.now(dt.timezone.utc)
     updated = now.strftime("%d %b %Y, %H:%M UTC")
-    updated_iso = now.isoformat(timespec="seconds")
 
     feed = json.dumps({
         "account": ACCOUNT,
@@ -946,6 +1266,7 @@ def main(argv=None):
         "ticketing_url": TIMELINE_URL,
         "count": len(events),
         "deduped": len(dropped),
+        "partners": partner_status,
         "events": events,
     }, ensure_ascii=False, indent=2)
 

@@ -4,3 +4,6 @@ __pycache__/
 
 # Brand guide PDF: local reference only (20MB, client document). See docs/BRAND-SPEC.md
 docs/S&R Brand Guidelines*.pdf
+
+# Partner problems from build.py, for the alert step. Not published.
+alerts.json

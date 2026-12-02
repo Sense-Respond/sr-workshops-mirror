@@ -174,6 +174,15 @@ now sends `gtag("event", "page_view")` right after the consent update. Live sinc
 private window on `?utm_source=test`, then "Accept all", showed a `page_view` with source
 "test".*
 
+**Partner classes (December 2026).** The page now also lists S&R classes that Certified
+Training Partners sell through their own Ti.to accounts, starting with Runroom Academy. Their
+links go to `ti.to` too, so clicks on them already fire `click` and `tito_click`; nothing to
+set up. To tell partner clicks from ours, filter Link URL for the partner's account, e.g.
+contains `runroom` (`ti.to/sense-respond-learning-by-runroom-academy/...`). The "Runroom
+Academy" link on each card (to their S&R Ti.to page) counts as a click as well. The
+`?source=workshops-page` tag on these links will show up in Runroom's own Ti.to reports,
+which is harmless.
+
 ## Who to ask
 
 Code and page: Josh (the page is built daily from Ti.to by a GitHub Action in

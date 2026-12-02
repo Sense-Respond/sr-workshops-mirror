@@ -272,8 +272,15 @@ class MainGuards(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.out = os.path.join(self.tmp.name, "public")
+        # No partners here, so these tests never touch the network (see test_partners.py).
+        no_partners = os.path.join(self.tmp.name, "partners.json")
+        with open(no_partners, "w", encoding="utf-8") as fh:
+            fh.write("[]")
         self.patches = [mock.patch.object(build, "OUT_DIR", self.out),
-                        mock.patch.object(build, "TOKEN", "")]
+                        mock.patch.object(build, "TOKEN", ""),
+                        mock.patch.object(build, "PARTNERS_FILE", no_partners),
+                        mock.patch.object(build, "ALERTS_PATH",
+                                          os.path.join(self.tmp.name, "alerts.json"))]
         for p in self.patches:
             p.start()
 
