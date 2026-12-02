@@ -1,12 +1,21 @@
 {
   "account": "sense-respond-learning",
   "source": "api",
-  "updated": "02 Dec 2026, 08:29 UTC",
-  "updated_iso": "2026-12-02T08:29:51+00:00",
-  "template_version": 7,
+  "updated": "02 Dec 2026, 21:54 UTC",
+  "updated_iso": "2026-12-02T21:54:25+00:00",
+  "template_version": 8,
   "ticketing_url": "https://ti.to/sense-respond-learning/",
-  "count": 7,
+  "count": 9,
   "deduped": 0,
+  "partners": [
+    {
+      "id": "runroom",
+      "name": "Runroom Academy",
+      "source": "live",
+      "failing_since": null,
+      "count": 2
+    }
+  ],
   "events": [
     {
       "title": "Building AI Products with Lean Product Management - Live Online Workshop with Matheus Reis",
@@ -117,6 +126,29 @@
       "price_label": "$500"
     },
     {
+      "title": "Certificado en Lean Product Strategy",
+      "slug": "certificado-en-lean-product-strategy",
+      "url": "https://ti.to/sense-respond-learning-by-runroom-academy/certificado-en-lean-product-strategy",
+      "start": "2027-05-11",
+      "end": "2027-05-13",
+      "date_label": "May 11th–13th, 2027",
+      "location": "Barcelona, España",
+      "banner": "https://do3z7e6uuakno.cloudfront.net/uploads/event/banner/1165155/11f0968b88d52a7903b82933490caf7b.png",
+      "price_from": 325.0,
+      "currency": "EUR",
+      "start_at": null,
+      "end_at": null,
+      "timezone": null,
+      "sold_out": false,
+      "region": null,
+      "partner": "runroom",
+      "partner_name": "Runroom Academy",
+      "partner_url": "https://ti.to/sense-respond-learning-by-runroom-academy",
+      "language": "es",
+      "language_label": "In Spanish",
+      "price_label": "€325"
+    },
+    {
       "title": "Objectives & Key Results - Who Does What by How Much? - Live Online Workshop mit Simon Flossmann",
       "slug": "okrs-simon-flossmann-may-2027",
       "url": "https://ti.to/sense-respond-learning/okrs-simon-flossmann-may-2027",
@@ -133,6 +165,29 @@
       "sold_out": false,
       "region": null,
       "price_label": "€950"
+    },
+    {
+      "title": "Certificado en Lean Product Discovery",
+      "slug": "certificado-en-lean-product-discovery",
+      "url": "https://ti.to/sense-respond-learning-by-runroom-academy/certificado-en-lean-product-discovery",
+      "start": "2027-05-18",
+      "end": "2027-05-27",
+      "date_label": "May 18th–27th, 2027",
+      "location": "Barcelona, España",
+      "banner": "https://do3z7e6uuakno.cloudfront.net/uploads/event/banner/1170932/9f9b56ad49733ef10ddc525582c66da7.png",
+      "price_from": 750.0,
+      "currency": "EUR",
+      "start_at": null,
+      "end_at": null,
+      "timezone": null,
+      "sold_out": false,
+      "region": null,
+      "partner": "runroom",
+      "partner_name": "Runroom Academy",
+      "partner_url": "https://ti.to/sense-respond-learning-by-runroom-academy",
+      "language": "es",
+      "language_label": "In Spanish",
+      "price_label": "€750"
     }
   ]
 }
