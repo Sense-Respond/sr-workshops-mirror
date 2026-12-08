@@ -1,11 +1,11 @@
 {
   "account": "sense-respond-learning",
   "source": "api",
-  "updated": "02 Dec 2026, 21:54 UTC",
-  "updated_iso": "2026-12-02T21:54:25+00:00",
+  "updated": "08 Dec 2026, 00:20 UTC",
+  "updated_iso": "2026-12-08T00:20:12+00:00",
   "template_version": 8,
   "ticketing_url": "https://ti.to/sense-respond-learning/",
-  "count": 9,
+  "count": 8,
   "deduped": 0,
   "partners": [
     {
@@ -17,24 +17,6 @@
     }
   ],
   "events": [
-    {
-      "title": "Building AI Products with Lean Product Management - Live Online Workshop with Matheus Reis",
-      "slug": "lpm-matheus-reis-december-2026",
-      "url": "https://ti.to/sense-respond-learning/lpm-matheus-reis-december-2026",
-      "start": "2026-12-07",
-      "end": "2026-12-14",
-      "date_label": "December 7th–14th, 2026",
-      "location": null,
-      "banner": "https://do3z7e6uuakno.cloudfront.net/uploads/event/banner/1169117/89e4cdd638a626db153308b0ca04f411.png",
-      "price_from": 2100.0,
-      "currency": "BRL",
-      "start_at": "2026-12-07T00:00:00.000-03:00",
-      "end_at": "2026-12-14T00:00:00.000-03:00",
-      "timezone": "Brasilia",
-      "sold_out": false,
-      "region": null,
-      "price_label": "2,100 BRL"
-    },
     {
       "title": "Lean Product Strategy - Live Online Workshop cu Florin Manolescu",
       "slug": "lps-florin-manolescu-2026",
