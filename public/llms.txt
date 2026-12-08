@@ -2,7 +2,7 @@
 
 > Upcoming workshops from Sense & Respond Learning: live training in Product Management, Lean UX, Product Discovery, OKRs, Outcomes, and Storytelling. Open to individuals. Tickets are sold through Ti.to.
 
-This list was last updated 08 Dec 2026, 00:20 UTC. The full page is at https://workshops.senseandrespond.co/ and the same data is at https://workshops.senseandrespond.co/workshops.json.
+This list was last updated 08 Dec 2026, 22:13 UTC. The full page is at https://workshops.senseandrespond.co/ and the same data is at https://workshops.senseandrespond.co/workshops.json.
 
 ## Upcoming workshops
 
@@ -11,6 +11,7 @@ This list was last updated 08 Dec 2026, 00:20 UTC. The full page is at https://w
 - [Lean Product Discovery](https://workshops.senseandrespond.co/#lpd-2027-bogo): January 18th–28th, 2027. Time zone: EST (Eastern Time, US & Canada). Live online. From $500. Register at https://ti.to/sense-respond-learning/lpd-2027-bogo
 - [Lean Product Strategy](https://workshops.senseandrespond.co/#lps-2027-bogo): February 1st–4th, 2027. Time zone: EST (Eastern Time, US & Canada). Live online. From $500. Register at https://ti.to/sense-respond-learning/lps-2027-bogo
 - [Storytelling Superpowers for Persuasive Conversations](https://workshops.senseandrespond.co/#sty-2027-bogo): February 8th–12th, 2027. Time zone: EST (Eastern Time, US & Canada). Live online. From $500. Register at https://ti.to/sense-respond-learning/sty-2027-bogo
+- [Storytelling Superpowers for Persuasive Conversations](https://workshops.senseandrespond.co/#sty-february-2027): February 15th–19th, 2027. Time zone: EST (Eastern Time, US & Canada). Live online. From $500. Register at https://ti.to/sense-respond-learning/sty-february-2027
 - [Certificado en Lean Product Strategy](https://workshops.senseandrespond.co/#runroom-certificado-en-lean-product-strategy): May 11th–13th, 2027. In Spanish, offered by Runroom Academy (S&R Certified Training Partner). Barcelona, España. From €325. Register at https://ti.to/sense-respond-learning-by-runroom-academy/certificado-en-lean-product-strategy
 - [Objectives & Key Results - Who Does What by How Much? - Live Online Workshop mit Simon Flossmann](https://workshops.senseandrespond.co/#okrs-simon-flossmann-may-2027): May 12th, 2027. Time zone: CEST (Berlin). Live online. From €950. Register at https://ti.to/sense-respond-learning/okrs-simon-flossmann-may-2027
 - [Certificado en Lean Product Discovery](https://workshops.senseandrespond.co/#runroom-certificado-en-lean-product-discovery): May 18th–27th, 2027. In Spanish, offered by Runroom Academy (S&R Certified Training Partner). Barcelona, España. From €750. Register at https://ti.to/sense-respond-learning-by-runroom-academy/certificado-en-lean-product-discovery
