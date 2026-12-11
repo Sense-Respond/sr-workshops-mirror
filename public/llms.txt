@@ -2,11 +2,10 @@
 
 > Upcoming workshops from Sense & Respond Learning: live training in Product Management, Lean UX, Product Discovery, OKRs, Outcomes, and Storytelling. Open to individuals. Tickets are sold through Ti.to.
 
-This list was last updated 08 Dec 2026, 22:13 UTC. The full page is at https://workshops.senseandrespond.co/ and the same data is at https://workshops.senseandrespond.co/workshops.json.
+This list was last updated 11 Dec 2026, 04:10 UTC. The full page is at https://workshops.senseandrespond.co/ and the same data is at https://workshops.senseandrespond.co/workshops.json.
 
 ## Upcoming workshops
 
-- [Lean Product Strategy - Live Online Workshop cu Florin Manolescu](https://workshops.senseandrespond.co/#lps-florin-manolescu-2026): December 11th, 2026. 10:00 AM–7:00 PM UTC+02:00. Live online. From €395. Register at https://ti.to/sense-respond-learning/lps-florin-manolescu-2026
 - [Customer-Centric OKRs - Who Does What by How Much? - Live Online Workshop cu Florin Manolescu](https://workshops.senseandrespond.co/#okrs-florin-manolescu-2026): December 18th, 2026. 10:00 AM–7:00 PM UTC+02:00. Live online. From €395. Register at https://ti.to/sense-respond-learning/okrs-florin-manolescu-2026
 - [Lean Product Discovery](https://workshops.senseandrespond.co/#lpd-2027-bogo): January 18th–28th, 2027. Time zone: EST (Eastern Time, US & Canada). Live online. From $500. Register at https://ti.to/sense-respond-learning/lpd-2027-bogo
 - [Lean Product Strategy](https://workshops.senseandrespond.co/#lps-2027-bogo): February 1st–4th, 2027. Time zone: EST (Eastern Time, US & Canada). Live online. From $500. Register at https://ti.to/sense-respond-learning/lps-2027-bogo
