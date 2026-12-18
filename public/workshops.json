@@ -1,11 +1,11 @@
 {
   "account": "sense-respond-learning",
   "source": "api",
-  "updated": "11 Dec 2026, 04:10 UTC",
-  "updated_iso": "2026-12-11T04:10:18+00:00",
+  "updated": "18 Dec 2026, 16:37 UTC",
+  "updated_iso": "2026-12-18T16:37:08+00:00",
   "template_version": 8,
   "ticketing_url": "https://ti.to/sense-respond-learning/",
-  "count": 8,
+  "count": 7,
   "deduped": 0,
   "partners": [
     {
@@ -17,24 +17,6 @@
     }
   ],
   "events": [
-    {
-      "title": "Customer-Centric OKRs - Who Does What by How Much? - Live Online Workshop cu Florin Manolescu",
-      "slug": "okrs-florin-manolescu-2026",
-      "url": "https://ti.to/sense-respond-learning/okrs-florin-manolescu-2026",
-      "start": "2026-12-18",
-      "end": "2026-12-18",
-      "date_label": "December 18th, 2026",
-      "location": null,
-      "banner": "https://do3z7e6uuakno.cloudfront.net/uploads/event/banner/1170290/6c89ab1a6f9423c0a5909092bc81300f.png",
-      "price_from": 395.0,
-      "currency": "EUR",
-      "start_at": "2026-12-18T10:00:00.000+02:00",
-      "end_at": "2026-12-18T19:00:00.000+02:00",
-      "timezone": "Bucharest",
-      "sold_out": false,
-      "region": null,
-      "price_label": "€395"
-    },
     {
       "title": "Lean Product Discovery",
       "slug": "lpd-2027-bogo",
